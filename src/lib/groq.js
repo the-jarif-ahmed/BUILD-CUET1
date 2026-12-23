@@ -53,3 +53,30 @@ Ensure the feedback array contains 3 to 5 specific, actionable points. Focus on 
     throw new Error(error.message || "Failed to connect to Groq API.");
   }
 }
+
+export async function transcribeAudioFile(file, apiKey) {
+  const formData = new FormData();
+  formData.append('file', file);
+  formData.append('model', 'whisper-large-v3-turbo');
+  // whisper-large-v3 can also be used, but turbo is fast. We will use whisper-large-v3 as instructed previously or whisper-large-v3-turbo. 
+
+  try {
+    const response = await fetch('https://api.groq.com/openai/v1/audio/transcriptions', {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${apiKey}`
+      },
+      body: formData
+    });
+
+    if (!response.ok) {
+      const errorData = await response.json().catch(() => ({}));
+      throw new Error(errorData.error?.message || `Whisper API Error: ${response.status}`);
+    }
+
+    const data = await response.json();
+    return data.text;
+  } catch (error) {
+    throw new Error(error.message || "Failed to transcribe audio via Groq Whisper API.");
+  }
+}

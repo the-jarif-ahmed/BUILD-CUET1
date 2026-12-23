@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import GroqKeyInput from './components/GroqKeyInput';
 import AudioCapture from './components/AudioCapture';
 import ScorecardDashboard from './components/ScorecardDashboard';
-import { analyzeTranscript } from './lib/groq';
+import { analyzeTranscript, transcribeAudioFile } from './lib/groq';
 import { calculateMetrics } from './lib/metrics';
 import { Mic2, Activity, Loader2 } from 'lucide-react';
 
@@ -19,7 +19,7 @@ function App() {
     localStorage.setItem('groq_api_key', key);
   };
 
-  const handleCaptureComplete = async (text, durationSeconds) => {
+  const processTranscriptAndAnalyze = async (text, durationSeconds) => {
     setTranscript(text);
     setError(null);
     setAnalysisResult(null);
@@ -45,6 +45,44 @@ function App() {
     } catch (err) {
       setError(err.message || "Failed to analyze transcript.");
     } finally {
+      setIsAnalyzing(false);
+    }
+  };
+
+  const handleCaptureComplete = async (text, durationSeconds) => {
+    await processTranscriptAndAnalyze(text, durationSeconds);
+  };
+
+  const handleFileUpload = async (file) => {
+    if (!groqKey) {
+      setError("Please provide a Groq API Key first to transcribe uploaded files.");
+      return;
+    }
+    
+    setIsAnalyzing(true);
+    setError(null);
+    
+    try {
+      // Get audio duration
+      const audioUrl = URL.createObjectURL(file);
+      const audio = new Audio(audioUrl);
+      
+      const duration = await new Promise((resolve) => {
+        audio.addEventListener('loadedmetadata', () => {
+          resolve(audio.duration);
+        });
+        audio.addEventListener('error', () => {
+          resolve(30); // fallback duration if we can't parse it
+        });
+      });
+      URL.revokeObjectURL(audioUrl);
+
+      // Transcribe via Groq Whisper API
+      const transcribedText = await transcribeAudioFile(file, groqKey);
+      
+      await processTranscriptAndAnalyze(transcribedText, duration);
+    } catch (err) {
+      setError(err.message || "Failed to transcribe uploaded file.");
       setIsAnalyzing(false);
     }
   };
@@ -83,7 +121,11 @@ function App() {
                 <Mic2 className="w-5 h-5 text-indigo-400" />
                 Input
               </h2>
-              <AudioCapture onComplete={handleCaptureComplete} disabled={isAnalyzing} />
+              <AudioCapture 
+                onComplete={handleCaptureComplete} 
+                onFileUpload={handleFileUpload}
+                disabled={isAnalyzing} 
+              />
             </div>
 
             {transcript && (

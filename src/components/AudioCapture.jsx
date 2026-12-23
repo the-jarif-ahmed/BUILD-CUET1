@@ -3,7 +3,7 @@ import { Mic, Square, Upload, FileAudio, AlertCircle } from 'lucide-react';
 
 const MAX_RECORDING_TIME = 30;
 
-export default function AudioCapture({ onComplete, disabled }) {
+export default function AudioCapture({ onComplete, onFileUpload, disabled }) {
   const [isRecording, setIsRecording] = useState(false);
   const [timeLeft, setTimeLeft] = useState(MAX_RECORDING_TIME);
   const [interimTranscript, setInterimTranscript] = useState('');
@@ -92,8 +92,12 @@ export default function AudioCapture({ onComplete, disabled }) {
   const handleFileUpload = (e) => {
     const file = e.target.files[0];
     if (file) {
-      alert("Note: Natively transcribing uploaded files is not supported by the Web Speech API. Please use the microphone for AI analysis.");
-      onComplete("", 0);
+      if (onFileUpload) {
+        onFileUpload(file);
+      } else {
+        alert("Note: Natively transcribing uploaded files is not supported by the Web Speech API. Please use the microphone for AI analysis.");
+        onComplete("", 0);
+      }
     }
   };
 
